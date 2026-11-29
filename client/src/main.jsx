@@ -1,11 +1,80 @@
-import React,{createContext,useContext,useEffect,useMemo,useState}from 'react';import{createRoot}from'react-dom/client';import{BrowserRouter,NavLink,Route,Routes,useNavigate,useLocation}from'react-router-dom';import{Canvas,useFrame}from'@react-three/fiber';import{Environment,Float,OrbitControls}from'@react-three/drei';import{gsap}from'gsap';import{ScrollTrigger}from'gsap/ScrollTrigger';import{ShoppingBag,Menu as MenuIcon,X,Minus,Plus,ArrowRight,MapPin,Clock,Search,CheckCircle,LogOut}from'lucide-react';import'./styles.css';
+import React,{createContext,useContext,useEffect,useMemo,useState}from 'react';import{createRoot}from'react-dom/client';import{BrowserRouter,NavLink,Route,Routes,useNavigate,useLocation}from'react-router-dom';import{Canvas,useFrame,useThree}from'@react-three/fiber';import{Float,OrbitControls}from'@react-three/drei';import{gsap}from'gsap';import{ScrollTrigger}from'gsap/ScrollTrigger';import{ShoppingBag,Menu as MenuIcon,X,Minus,Plus,ArrowRight,MapPin,Clock,Search,CheckCircle,LogOut}from'lucide-react';import'./styles.css';
 gsap.registerPlugin(ScrollTrigger);
 const API=import.meta.env.VITE_API_URL||(import.meta.env.PROD?'/api':'http://localhost:4000/api');const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(n);const request=async(path,opts={})=>{let r=await fetch(API+path,{credentials:'include',headers:{'Content-Type':'application/json',...(opts.headers||{})},...opts});let data=await r.json().catch(()=>null);if(!r.ok)throw Error(data?.message||'Something went wrong.');return data};
 const CartContext=createContext();const useCart=()=>useContext(CartContext);function CartProvider({children}){const[items,setItems]=useState(()=>JSON.parse(localStorage.getItem('kp-cart')||'[]'));const[open,setOpen]=useState(false);useEffect(()=>localStorage.setItem('kp-cart',JSON.stringify(items)),[items]);const add=item=>setItems(x=>{let same=x.find(i=>i.id===item.id);return same?x.map(i=>i.id===item.id?{...i,quantity:i.quantity+1}:i):[...x,{...item,quantity:1}]});const update=(id,quantity)=>setItems(x=>quantity<1?x.filter(i=>i.id!==id):x.map(i=>i.id===id?{...i,quantity}:i));return <CartContext.Provider value={{items,add,update,open,setOpen,total:items.reduce((s,i)=>s+i.price*i.quantity,0)}}>{children}</CartContext.Provider>}
 function Header(){const{items,setOpen}=useCart();const[nav,setNav]=useState(false);const[scrolled,setScrolled]=useState(false);useEffect(()=>{let f=()=>setScrolled(scrollY>20);addEventListener('scroll',f);return()=>removeEventListener('scroll',f)},[]);return <><header className={scrolled?'head scrolled':'head'}><NavLink to="/" className="brand">Khaana <i>peeena</i></NavLink><nav className={nav?'nav open':'nav'}><NavLink to="/menu" onClick={()=>setNav(false)}>Menu</NavLink><NavLink to="/about" onClick={()=>setNav(false)}>Our story</NavLink><NavLink to="/track" onClick={()=>setNav(false)}>Track order</NavLink><NavLink to="/admin" onClick={()=>setNav(false)}>Staff</NavLink></nav><button className="cart-button" onClick={()=>setOpen(true)} aria-label="Open cart"><ShoppingBag size={19}/><span>Cart {items.length?`(${items.reduce((n,i)=>n+i.quantity,0)})`:''}</span></button><button className="mobile-menu" aria-label="Toggle navigation" onClick={()=>setNav(!nav)}>{nav?<X/>:<MenuIcon/>}</button></header><CartDrawer/></>}
 function CartDrawer(){const{open,setOpen,items,update,total}=useCart();const nav=useNavigate();return <><div className={'veil '+(open?'show':'')} onClick={()=>setOpen(false)}/><aside className={'drawer '+(open?'open':'')} aria-label="Shopping cart"><div className="drawer-top"><h2>Your order</h2><button className="icon" onClick={()=>setOpen(false)}><X/></button></div>{items.length?<><div className="cart-lines">{items.map(i=><div className="cart-line" key={i.id}><div><b>{i.name}</b><small>{money(i.price)}</small></div><div className="stepper"><button onClick={()=>update(i.id,i.quantity-1)}><Minus size={14}/></button><span>{i.quantity}</span><button onClick={()=>update(i.id,i.quantity+1)}><Plus size={14}/></button></div></div>)}</div><div className="cart-total"><span>Subtotal</span><b>{money(total)}</b></div><button className="button solid full" onClick={()=>{setOpen(false);nav('/checkout')}}>Checkout <ArrowRight size={16}/></button></>:<div className="empty"><ShoppingBag size={30}/><p>Your cup is waiting.</p><button className="text-btn" onClick={()=>{setOpen(false);nav('/menu')}}>Explore the menu</button></div>}</aside></>}
 function CoffeeCup(){const ref=React.useRef();useFrame((state)=>{if(ref.current){ref.current.rotation.y=state.clock.elapsedTime*.18;ref.current.rotation.x=Math.sin(state.clock.elapsedTime*.35)*.08}});return <Float speed={1.4} rotationIntensity={.18} floatIntensity={.35}><group ref={ref} rotation={[.15,-.3,0]}><mesh castShadow><cylinderGeometry args={[1.1,.82,1.6,48]}/><meshStandardMaterial color="#f5efe6" roughness=".3"/></mesh><mesh position={[0,.82,0]}><cylinderGeometry args={[.91,.91,.035,48]}/><meshStandardMaterial color="#2b1b14" roughness=".2"/></mesh><mesh position={[1.03,.12,0]} rotation={[0,0,Math.PI/2]}><torusGeometry args={[.45,.12,16,32]}/><meshStandardMaterial color="#f5efe6" roughness=".3"/></mesh><mesh position={[0,-.83,0]}><cylinderGeometry args={[.78,.7,.12,48]}/><meshStandardMaterial color="#e3d5c3"/></mesh></group></Float>}
-function HeroScene(){const[failed,setFailed]=useState(false),ref=React.useRef();useEffect(()=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches){setFailed(true);return}let ctx=gsap.context(()=>gsap.to(ref.current,{x:'-18vw',y:120,scale:.62,rotation:14,ease:'none',scrollTrigger:{trigger:'.signature',start:'top bottom',end:'top center',scrub:true}}));return()=>ctx.revert()},[]);return <div ref={ref} className="scene" aria-hidden="true">{failed?<div className="fallback-cup">☕</div>:<Canvas camera={{position:[0,0,5],fov:38}} gl={{antialias:true,alpha:true}} onCreated={({gl})=>gl.domElement.addEventListener('webglcontextlost',()=>setFailed(true),{once:true})}><ambientLight intensity={1.5}/><directionalLight position={[4,5,3]} intensity={2.8}/><CoffeeCup/><Environment preset="studio"/><OrbitControls enableZoom={false} enablePan={false} autoRotate={false}/></Canvas>}<span className="scene-caption">slowly, with care</span></div>}
+function CupFallback() {
+  return <div className="fallback-cup" aria-hidden="true">☕</div>;
+}
+
+class CupSceneBoundary extends React.Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? <CupFallback/> : this.props.children;
+  }
+}
+
+function WatchWebGLContext({ onContextLost }) {
+  const canvas = useThree(state => state.gl.domElement);
+
+  useEffect(() => {
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    return () => canvas.removeEventListener('webglcontextlost', onContextLost);
+  }, [canvas, onContextLost]);
+
+  return null;
+}
+
+function HeroScene() {
+  const [reducedMotion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [contextLost, setContextLost] = useState(false);
+  const ref = React.useRef(null);
+  const onContextLost = React.useCallback(() => setContextLost(true), []);
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    const ctx = gsap.context(() => gsap.to(ref.current, {
+      x: '-18vw',
+      y: 120,
+      scale: .62,
+      rotation: 14,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: '.signature',
+        start: 'top bottom',
+        end: 'top center',
+        scrub: true
+      }
+    }));
+    return () => ctx.revert();
+  }, [reducedMotion]);
+
+  return (
+    <div ref={ref} className="scene" aria-hidden="true">
+      {reducedMotion || contextLost ? <CupFallback/> : (
+        <CupSceneBoundary>
+          <Canvas camera={{ position: [0, 0, 5], fov: 38 }}
+            gl={{ antialias: true, alpha: true }} fallback={<CupFallback/>}>
+            <ambientLight intensity={1.5}/>
+            <directionalLight position={[4, 5, 3]} intensity={2.8}/>
+            <directionalLight position={[-3, 2, -4]} intensity={1.1}/>
+            <CoffeeCup/>
+            <OrbitControls enableZoom={false} enablePan={false}/>
+            <WatchWebGLContext onContextLost={onContextLost}/>
+          </Canvas>
+        </CupSceneBoundary>
+      )}
+      <span className="scene-caption">slowly, with care</span>
+    </div>
+  );
+}
 const featured=[['Khaana House Espresso','A short, caramel-toned double shot with a dark chocolate finish.','₹165'],['Cardamom Cold Brew','Slow-steeped coffee softened with cardamom and orange peel.','₹285'],['Truffle Mushroom Toast','Sourdough, roasted mushrooms, herbs and aged cheese.','₹325']];
 function Home(){return <><section className="hero"><div className="hero-copy"><p className="eyebrow">EST. 2026 · YOUR LOCAL TABLE</p><h1>Good food.<br/><em>Unhurried</em> moments.</h1><p className="lead">A small neighbourhood café for considered coffee, generous plates and the kind of conversations that linger.</p><div className="actions"><NavLink className="button solid" to="/menu">See the menu <ArrowRight size={16}/></NavLink><a className="button quiet" href="#visit">Find us</a></div></div><HeroScene/><a className="scroll-cue" href="#story">Scroll to settle in <span>↓</span></a></section><section id="story" className="story section"><p className="eyebrow">OUR POINT OF VIEW</p><div><h2>Food made for <em>pausing.</em></h2><p>At Khaana peeena, we keep it simple: coffee roasted with intent, familiar flavours given room to sing, and a table always ready for you. Come for the espresso. Stay for one more story.</p><NavLink className="text-btn" to="/about">Read our story <ArrowRight size={15}/></NavLink></div></section><section className="signature section"><div className="section-intro"><p className="eyebrow">FROM THE COUNTER</p><h2>Our quiet <em>favourites.</em></h2><NavLink to="/menu" className="text-btn">Full menu <ArrowRight size={15}/></NavLink></div><div className="feature-list">{featured.map(([name,desc,price],i)=><article className="feature" key={name}><span>0{i+1}</span><div><h3>{name}</h3><p>{desc}</p></div><b>{price}</b></article>)}</div></section><section className="order-strip"><p className="eyebrow">EASY AS ONE, TWO, THREE</p><div className="steps"><p><b>01</b>Choose your comfort</p><p><b>02</b>We make it fresh</p><p><b>03</b>Pick up, settle in</p></div></section><section className="quote section"><blockquote>“The coffee has depth, the food feels thoughtful, and somehow time always moves a little slower here.”</blockquote><p>— MEERA S., A REGULAR</p></section><section id="visit" className="visit section"><div><p className="eyebrow">COME BY</p><h2>Make yourself<br/><em>at home.</em></h2></div><div className="visit-details"><p><MapPin size={18}/> 14 College Road, near the old library<br/>Pune, Maharashtra 411004</p><p><Clock size={18}/> Every day · 8:00 AM — 10:30 PM</p><a className="button solid" href="https://maps.google.com" target="_blank">Get directions</a></div></section></>}
 function MenuPage(){const[items,setItems]=useState([]),[q,setQ]=useState(''),[cat,setCat]=useState('All'),[loading,setLoading]=useState(true);const{add,setOpen}=useCart();useEffect(()=>{setLoading(true);request('/menu').then(setItems).finally(()=>setLoading(false))},[]);let filtered=items.filter(i=>(cat==='All'||i.category===cat)&&(i.name+i.description).toLowerCase().includes(q.toLowerCase()));return <main className="page menu-page"><div className="page-heading"><p className="eyebrow">THE DAILY BOARD</p><h1>Made with a little<br/><em>more care.</em></h1><p>Drinks, bakes and plates designed for slow mornings and late-afternoon catch-ups.</p></div><div className="menu-tools"><div className="search"><Search size={18}/><input aria-label="Search menu" placeholder="Search the menu" value={q} onChange={e=>setQ(e.target.value)}/></div><div className="filters">{['All','Coffee','Tea','Bakery','Snacks'].map(x=><button onClick={()=>setCat(x)} className={cat===x?'active':''} key={x}>{x}</button>)}</div></div>{loading?<p>Setting the table…</p>:<div className="menu-grid">{filtered.map(item=><article className={'menu-item '+(!item.available?'sold':'')} key={item.id}><div className="item-mark">{item.category.slice(0,1)}</div><div><p className="eyebrow">{item.category}</p><h3>{item.name}</h3><p>{item.description}</p></div><div className="item-action"><b>{money(item.price)}</b><button disabled={!item.available} onClick={()=>{add(item);setOpen(true)}}>{item.available?'Add to order':'Sold out'}</button></div></article>)}</div>}</main>}
