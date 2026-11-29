@@ -100,10 +100,15 @@ function CupJourney({ page }) {
     media.add({ compact: '(max-width: 760px)', wide: '(min-width: 761px)' }, context => {
       const compact = context.conditions.compact;
       const points = compact
-        ? [[50, 66, .94, -8], [77, 27, .43, 19], [23, 52, .59, -17], [79, 40, .48, 18], [70, 60, .65, -5]]
-        : [[74, 45, 1, -9], [24, 49, .72, 13], [75, 48, .67, -14], [34, 60, .62, 17], [75, 51, .88, -7]];
+        ? [[50, 58, .92, -8], [77, 27, .43, 19], [23, 52, .59, -17], [79, 40, .48, 18], [68, 85, .65, -5]]
+        : [[73, 42, .88, -9], [24, 49, .72, 13], [75, 48, .67, -14], [34, 60, .62, 17], [74, 74, .83, -7]];
       const position = ([x, y, scale, rotation]) => ({ left: x + 'vw', top: y + 'svh', scale, rotation });
-      gsap.set(figure.current, position(points[0]));
+      const opening = position(points[0]);
+      if (compact) {
+        const art = page.current.querySelector('.hero-art');
+        opening.top = art.offsetTop + art.offsetHeight * .42;
+      }
+      gsap.set(figure.current, opening);
       const timeline = gsap.timeline({
         scrollTrigger: { trigger: page.current, start: 'top 72px', end: 'bottom bottom', scrub: .65, invalidateOnRefresh: true }
       });
@@ -151,7 +156,7 @@ export default function Home() {
         <p>Espresso pulled to order, buttery bakes, and something hot from the kitchen.</p>
         <div className="button-row"><NavLink className="button primary" to="/menu">Explore the menu</NavLink><a href="#our-story" className="underlined">Get to know us</a></div>
       </div>
-      <div className="hero-art" aria-hidden="true"><div className="hero-rings"/><span>Fresh from the counter</span></div>
+      <div className="hero-art" aria-hidden="true"><div className="hero-rings"/></div>
       <a href="#our-story" className="scroll-link" aria-label="Scroll to our story"><ChevronDown size={17}/></a>
     </section>
 
