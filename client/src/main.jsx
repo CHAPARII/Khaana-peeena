@@ -1,86 +1,79 @@
-import React,{createContext,useContext,useEffect,useMemo,useState}from 'react';import{createRoot}from'react-dom/client';import{BrowserRouter,NavLink,Route,Routes,useNavigate,useLocation}from'react-router-dom';import{Canvas,useFrame,useThree}from'@react-three/fiber';import{Float,OrbitControls}from'@react-three/drei';import{gsap}from'gsap';import{ScrollTrigger}from'gsap/ScrollTrigger';import{ShoppingBag,Menu as MenuIcon,X,Minus,Plus,ArrowRight,MapPin,Clock,Search,CheckCircle,LogOut}from'lucide-react';import'./styles.css';
-gsap.registerPlugin(ScrollTrigger);
-const API=import.meta.env.VITE_API_URL||(import.meta.env.PROD?'/api':'http://localhost:4000/api');const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(n);const request=async(path,opts={})=>{let r=await fetch(API+path,{credentials:'include',headers:{'Content-Type':'application/json',...(opts.headers||{})},...opts});let data=await r.json().catch(()=>null);if(!r.ok)throw Error(data?.message||'Something went wrong.');return data};
-const CartContext=createContext();const useCart=()=>useContext(CartContext);function CartProvider({children}){const[items,setItems]=useState(()=>JSON.parse(localStorage.getItem('kp-cart')||'[]'));const[open,setOpen]=useState(false);useEffect(()=>localStorage.setItem('kp-cart',JSON.stringify(items)),[items]);const add=item=>setItems(x=>{let same=x.find(i=>i.id===item.id);return same?x.map(i=>i.id===item.id?{...i,quantity:i.quantity+1}:i):[...x,{...item,quantity:1}]});const update=(id,quantity)=>setItems(x=>quantity<1?x.filter(i=>i.id!==id):x.map(i=>i.id===id?{...i,quantity}:i));return <CartContext.Provider value={{items,add,update,open,setOpen,total:items.reduce((s,i)=>s+i.price*i.quantity,0)}}>{children}</CartContext.Provider>}
-function Header(){const{items,setOpen}=useCart();const[nav,setNav]=useState(false);const[scrolled,setScrolled]=useState(false);useEffect(()=>{let f=()=>setScrolled(scrollY>20);addEventListener('scroll',f);return()=>removeEventListener('scroll',f)},[]);return <><header className={scrolled?'head scrolled':'head'}><NavLink to="/" className="brand">Khaana <i>peeena</i></NavLink><nav className={nav?'nav open':'nav'}><NavLink to="/menu" onClick={()=>setNav(false)}>Menu</NavLink><NavLink to="/about" onClick={()=>setNav(false)}>Our story</NavLink><NavLink to="/track" onClick={()=>setNav(false)}>Track order</NavLink><NavLink to="/admin" onClick={()=>setNav(false)}>Staff</NavLink></nav><button className="cart-button" onClick={()=>setOpen(true)} aria-label="Open cart"><ShoppingBag size={19}/><span>Cart {items.length?`(${items.reduce((n,i)=>n+i.quantity,0)})`:''}</span></button><button className="mobile-menu" aria-label="Toggle navigation" onClick={()=>setNav(!nav)}>{nav?<X/>:<MenuIcon/>}</button></header><CartDrawer/></>}
-function CartDrawer(){const{open,setOpen,items,update,total}=useCart();const nav=useNavigate();return <><div className={'veil '+(open?'show':'')} onClick={()=>setOpen(false)}/><aside className={'drawer '+(open?'open':'')} aria-label="Shopping cart"><div className="drawer-top"><h2>Your order</h2><button className="icon" onClick={()=>setOpen(false)}><X/></button></div>{items.length?<><div className="cart-lines">{items.map(i=><div className="cart-line" key={i.id}><div><b>{i.name}</b><small>{money(i.price)}</small></div><div className="stepper"><button onClick={()=>update(i.id,i.quantity-1)}><Minus size={14}/></button><span>{i.quantity}</span><button onClick={()=>update(i.id,i.quantity+1)}><Plus size={14}/></button></div></div>)}</div><div className="cart-total"><span>Subtotal</span><b>{money(total)}</b></div><button className="button solid full" onClick={()=>{setOpen(false);nav('/checkout')}}>Checkout <ArrowRight size={16}/></button></>:<div className="empty"><ShoppingBag size={30}/><p>Your cup is waiting.</p><button className="text-btn" onClick={()=>{setOpen(false);nav('/menu')}}>Explore the menu</button></div>}</aside></>}
-function CoffeeCup(){const ref=React.useRef();useFrame((state)=>{if(ref.current){ref.current.rotation.y=state.clock.elapsedTime*.18;ref.current.rotation.x=Math.sin(state.clock.elapsedTime*.35)*.08}});return <Float speed={1.4} rotationIntensity={.18} floatIntensity={.35}><group ref={ref} rotation={[.15,-.3,0]}><mesh castShadow><cylinderGeometry args={[1.1,.82,1.6,48]}/><meshStandardMaterial color="#f5efe6" roughness=".3"/></mesh><mesh position={[0,.82,0]}><cylinderGeometry args={[.91,.91,.035,48]}/><meshStandardMaterial color="#2b1b14" roughness=".2"/></mesh><mesh position={[1.03,.12,0]} rotation={[0,0,Math.PI/2]}><torusGeometry args={[.45,.12,16,32]}/><meshStandardMaterial color="#f5efe6" roughness=".3"/></mesh><mesh position={[0,-.83,0]}><cylinderGeometry args={[.78,.7,.12,48]}/><meshStandardMaterial color="#e3d5c3"/></mesh></group></Float>}
-function CupFallback() {
-  return <div className="fallback-cup" aria-hidden="true">☕</div>;
-}
+import React, { useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { Menu, ShoppingBag, X } from 'lucide-react';
+import Home from './home.jsx';
+import Staff from './staff.jsx';
+import { CartDrawer, CartProvider, Checkout, MenuPage, Track, useCart } from './customer.jsx';
+import './styles.css';
 
-class CupSceneBoundary extends React.Component {
-  state = { failed: false };
+function Header() {
+  const [mobile, setMobile] = useState(false);
+  const { items, setOpen } = useCart();
+  const quantity = items.reduce((sum, item) => sum + item.quantity, 0);
 
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  render() {
-    return this.state.failed ? <CupFallback/> : this.props.children;
-  }
-}
-
-function WatchWebGLContext({ onContextLost }) {
-  const canvas = useThree(state => state.gl.domElement);
-
-  useEffect(() => {
-    canvas.addEventListener('webglcontextlost', onContextLost);
-    return () => canvas.removeEventListener('webglcontextlost', onContextLost);
-  }, [canvas, onContextLost]);
-
-  return null;
-}
-
-function HeroScene() {
-  const [reducedMotion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [contextLost, setContextLost] = useState(false);
-  const ref = React.useRef(null);
-  const onContextLost = React.useCallback(() => setContextLost(true), []);
-
-  useEffect(() => {
-    if (reducedMotion) return;
-    const ctx = gsap.context(() => gsap.to(ref.current, {
-      x: '-18vw',
-      y: 120,
-      scale: .62,
-      rotation: 14,
-      ease: 'none',
-      scrollTrigger: {
-        trigger: '.signature',
-        start: 'top bottom',
-        end: 'top center',
-        scrub: true
-      }
-    }));
-    return () => ctx.revert();
-  }, [reducedMotion]);
-
-  return (
-    <div ref={ref} className="scene" aria-hidden="true">
-      {reducedMotion || contextLost ? <CupFallback/> : (
-        <CupSceneBoundary>
-          <Canvas camera={{ position: [0, 0, 5], fov: 38 }}
-            gl={{ antialias: true, alpha: true }} fallback={<CupFallback/>}>
-            <ambientLight intensity={1.5}/>
-            <directionalLight position={[4, 5, 3]} intensity={2.8}/>
-            <directionalLight position={[-3, 2, -4]} intensity={1.1}/>
-            <CoffeeCup/>
-            <OrbitControls enableZoom={false} enablePan={false}/>
-            <WatchWebGLContext onContextLost={onContextLost}/>
-          </Canvas>
-        </CupSceneBoundary>
-      )}
-      <span className="scene-caption">slowly, with care</span>
+  return <header className="site-header">
+    <div className="layout header-inner">
+      <NavLink to="/" className="wordmark" onClick={() => setMobile(false)}>Khaana <em>peeena.</em></NavLink>
+      <nav className={mobile ? 'navigation is-open' : 'navigation'} aria-label="Main navigation">
+        <NavLink to="/menu" onClick={() => setMobile(false)}>Menu</NavLink>
+        <NavLink to="/about" onClick={() => setMobile(false)}>Our story</NavLink>
+        <NavLink to="/track" onClick={() => setMobile(false)}>Track order</NavLink>
+      </nav>
+      <div className="header-actions">
+        <button className="cart-button" type="button" onClick={() => { setMobile(false); setOpen(true); }} aria-label={quantity ? 'Open cart, ' + quantity + ' items' : 'Open cart'}>
+          <ShoppingBag size={18}/> <span>Cart</span>{quantity > 0 && <strong>{quantity}</strong>}
+        </button>
+        <button className="mobile-toggle icon-button" type="button" aria-expanded={mobile} aria-label={mobile ? 'Close navigation' : 'Open navigation'} onClick={() => setMobile(!mobile)}>
+          {mobile ? <X size={21}/> : <Menu size={21}/>}
+        </button>
+      </div>
     </div>
-  );
+  </header>;
 }
-const featured=[['Khaana House Espresso','A short, caramel-toned double shot with a dark chocolate finish.','₹165'],['Cardamom Cold Brew','Slow-steeped coffee softened with cardamom and orange peel.','₹285'],['Truffle Mushroom Toast','Sourdough, roasted mushrooms, herbs and aged cheese.','₹325']];
-function Home(){return <><section className="hero"><div className="hero-copy"><p className="eyebrow">EST. 2026 · YOUR LOCAL TABLE</p><h1>Good food.<br/><em>Unhurried</em> moments.</h1><p className="lead">A small neighbourhood café for considered coffee, generous plates and the kind of conversations that linger.</p><div className="actions"><NavLink className="button solid" to="/menu">See the menu <ArrowRight size={16}/></NavLink><a className="button quiet" href="#visit">Find us</a></div></div><HeroScene/><a className="scroll-cue" href="#story">Scroll to settle in <span>↓</span></a></section><section id="story" className="story section"><p className="eyebrow">OUR POINT OF VIEW</p><div><h2>Food made for <em>pausing.</em></h2><p>At Khaana peeena, we keep it simple: coffee roasted with intent, familiar flavours given room to sing, and a table always ready for you. Come for the espresso. Stay for one more story.</p><NavLink className="text-btn" to="/about">Read our story <ArrowRight size={15}/></NavLink></div></section><section className="signature section"><div className="section-intro"><p className="eyebrow">FROM THE COUNTER</p><h2>Our quiet <em>favourites.</em></h2><NavLink to="/menu" className="text-btn">Full menu <ArrowRight size={15}/></NavLink></div><div className="feature-list">{featured.map(([name,desc,price],i)=><article className="feature" key={name}><span>0{i+1}</span><div><h3>{name}</h3><p>{desc}</p></div><b>{price}</b></article>)}</div></section><section className="order-strip"><p className="eyebrow">EASY AS ONE, TWO, THREE</p><div className="steps"><p><b>01</b>Choose your comfort</p><p><b>02</b>We make it fresh</p><p><b>03</b>Pick up, settle in</p></div></section><section className="quote section"><blockquote>“The coffee has depth, the food feels thoughtful, and somehow time always moves a little slower here.”</blockquote><p>— MEERA S., A REGULAR</p></section><section id="visit" className="visit section"><div><p className="eyebrow">COME BY</p><h2>Make yourself<br/><em>at home.</em></h2></div><div className="visit-details"><p><MapPin size={18}/> 14 College Road, near the old library<br/>Pune, Maharashtra 411004</p><p><Clock size={18}/> Every day · 8:00 AM — 10:30 PM</p><a className="button solid" href="https://maps.google.com" target="_blank">Get directions</a></div></section></>}
-function MenuPage(){const[items,setItems]=useState([]),[q,setQ]=useState(''),[cat,setCat]=useState('All'),[loading,setLoading]=useState(true);const{add,setOpen}=useCart();useEffect(()=>{setLoading(true);request('/menu').then(setItems).finally(()=>setLoading(false))},[]);let filtered=items.filter(i=>(cat==='All'||i.category===cat)&&(i.name+i.description).toLowerCase().includes(q.toLowerCase()));return <main className="page menu-page"><div className="page-heading"><p className="eyebrow">THE DAILY BOARD</p><h1>Made with a little<br/><em>more care.</em></h1><p>Drinks, bakes and plates designed for slow mornings and late-afternoon catch-ups.</p></div><div className="menu-tools"><div className="search"><Search size={18}/><input aria-label="Search menu" placeholder="Search the menu" value={q} onChange={e=>setQ(e.target.value)}/></div><div className="filters">{['All','Coffee','Tea','Bakery','Snacks'].map(x=><button onClick={()=>setCat(x)} className={cat===x?'active':''} key={x}>{x}</button>)}</div></div>{loading?<p>Setting the table…</p>:<div className="menu-grid">{filtered.map(item=><article className={'menu-item '+(!item.available?'sold':'')} key={item.id}><div className="item-mark">{item.category.slice(0,1)}</div><div><p className="eyebrow">{item.category}</p><h3>{item.name}</h3><p>{item.description}</p></div><div className="item-action"><b>{money(item.price)}</b><button disabled={!item.available} onClick={()=>{add(item);setOpen(true)}}>{item.available?'Add to order':'Sold out'}</button></div></article>)}</div>}</main>}
-function Checkout(){const{items,total,update}=useCart();const nav=useNavigate();const[form,setForm]=useState({customerName:'',phone:'',fulfilmentType:'pickup',tableNumber:'',notes:''}),[error,setError]=useState(''),[sending,setSending]=useState(false);let tax=total*.05;async function submit(e){e.preventDefault();setSending(true);setError('');try{let {order}=await request('/orders',{method:'POST',body:JSON.stringify({...form,items:items.map(i=>({menuItemId:i.id,quantity:i.quantity}))})});localStorage.removeItem('kp-cart');nav('/track?order='+order.order_number)}catch(e){setError(e.message)}finally{setSending(false)}}if(!items.length)return <main className="page centered"><h1>Your cart is <em>empty.</em></h1><NavLink className="button solid" to="/menu">Choose something lovely</NavLink></main>;return <main className="page checkout"><div><p className="eyebrow">ALMOST THERE</p><h1>Place your <em>order.</em></h1><form onSubmit={submit} className="form"><label>Name<input required value={form.customerName} onChange={e=>setForm({...form,customerName:e.target.value})}/></label><label>Phone number<input required type="tel" value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label><fieldset><legend>How would you like it?</legend><label className="radio"><input type="radio" checked={form.fulfilmentType==='pickup'} onChange={()=>setForm({...form,fulfilmentType:'pickup'})}/> Pick up</label><label className="radio"><input type="radio" checked={form.fulfilmentType==='dine-in'} onChange={()=>setForm({...form,fulfilmentType:'dine-in'})}/> Dine in</label></fieldset>{form.fulfilmentType==='dine-in'&&<label>Table number<input required value={form.tableNumber} onChange={e=>setForm({...form,tableNumber:e.target.value})}/></label>}<label>A note for the kitchen <textarea value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></label>{error&&<p className="error">{error}</p>}<button disabled={sending} className="button solid">{sending?'Sending…':'Place order'} <ArrowRight size={16}/></button><small>Pay at counter when you arrive.</small></form></div><OrderSummary items={items} total={total} tax={tax} update={update}/></main>}
-function OrderSummary({items,total,tax,update}){return <aside className="summary"><h2>Your order</h2>{items.map(i=><p key={i.id}><span>{i.quantity} × {i.name}</span><b>{money(i.quantity*i.price)}</b></p>)}<hr/><p><span>Subtotal</span><b>{money(total)}</b></p><p><span>GST (5%)</span><b>{money(tax)}</b></p><p className="grand"><span>Total</span><b>{money(total+tax)}</b></p></aside>}
-function Track(){const loc=useLocation(),[id,setId]=useState(new URLSearchParams(loc.search).get('order')||''),[order,setOrder]=useState(null),[error,setError]=useState('');async function find(e){e.preventDefault();setError('');try{setOrder((await request('/orders/track/'+id.trim())).order)}catch(e){setOrder(null);setError(e.message)}}return <main className="page track centered"><p className="eyebrow">ORDER STATUS</p><h1>Where’s your <em>coffee?</em></h1><form className="track-form" onSubmit={find}><input placeholder="KP-YYYYMMDD-XXXXXX" value={id} onChange={e=>setId(e.target.value)}/><button className="button solid">Track order</button></form>{error&&<p className="error">{error}</p>}{order&&<article className="status-card"><CheckCircle/><p className="eyebrow">{order.order_number}</p><h2>{order.status}</h2><p>Hi {order.customer_name.split(' ')[0]}, your order total is {money(order.total)}.</p><div className="progress">{['Pending','Preparing','Ready','Completed'].map(s=><span className={['Pending','Preparing','Ready','Completed'].indexOf(s)<=['Pending','Preparing','Ready','Completed'].indexOf(order.status)?'done':''} key={s}>{s}</span>)}</div></article>}</main>}
-function About(){return <main className="page about"><section className="about-hero"><p className="eyebrow">A LITTLE BACKSTORY</p><h1>Built around the<br/><em>everyday ritual.</em></h1><p>We started Khaana peeena with a belief that a café can be both a pause button and a gathering place. It is ours, but it has always been yours too.</p></section><section className="about-grid"><div className="photo-placeholder">A table set for you</div><div><p className="eyebrow">OUR PEOPLE</p><h2>Warm hands,<br/><em>sharp palates.</em></h2><p>Our small team cares about the details you might not see: the temperature of the cup, the crunch of a fresh bake, the music when the afternoon gets quiet.</p></div></section><section className="contact-box"><div><p className="eyebrow">SAY HELLO</p><h2>Come in, or<br/><em>send a note.</em></h2><p>hello@khaanapeeena.in<br/>+91 98765 43210</p></div><form className="form" onSubmit={e=>{e.preventDefault();e.currentTarget.reset();alert('Thank you — we’ll be in touch soon.')}}><label>Your name<input required/></label><label>Your email<input required type="email"/></label><label>Message<textarea required/></label><button className="button solid">Send message <ArrowRight size={16}/></button></form></section></main>}
-function Admin(){const[user,setUser]=useState(null),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[error,setError]=useState(''),[data,setData]=useState(null),[orders,setOrders]=useState([]);const load=async()=>{try{let me=await request('/auth/me');setUser(me.user);let d=await request('/admin/dashboard');setData(d);setOrders(await request('/orders'))}catch{setUser(null)}};useEffect(()=>{load()},[]);if(!user)return <main className="admin-login"><div><p className="eyebrow">KHAANA PEEENA · STAFF</p><h1>Welcome <em>back.</em></h1><form className="form" onSubmit={async e=>{e.preventDefault();try{let d=await request('/auth/login',{method:'POST',body:JSON.stringify({email,password})});setUser(d.user);load()}catch(e){setError(e.message)}}}><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/></label>{error&&<p className="error">{error}</p>}<button className="button solid">Sign in <ArrowRight size={16}/></button></form></div></main>;return <main className="admin"><div className="admin-top"><div><p className="eyebrow">{user.role} workspace</p><h1>Good morning, <em>{user.name.split(' ')[0]}.</em></h1></div><button className="button quiet" onClick={async()=>{await request('/auth/logout',{method:'POST'});setUser(null)}}><LogOut size={16}/> Sign out</button></div>{data&&<><div className="metrics"><article><span>Today’s orders</span><b>{data.today.count}</b></article><article><span>Today’s revenue</span><b>{money(data.today.revenue)}</b></article><article><span>In the kitchen</span><b>{data.today.pending}</b></article></div><div className="admin-panels"><section><h2>Live orders</h2>{orders.slice(0,8).map(o=><div className="order-row" key={o.id}><div><b>{o.order_number}</b><small>{o.customer_name} · {money(o.total)}</small></div><select value={o.status} onChange={async e=>{await request('/orders/'+o.id+'/status',{method:'PATCH',body:JSON.stringify({status:e.target.value})});setOrders(orders.map(x=>x.id===o.id?{...x,status:e.target.value}:x))}}>{['Pending','Preparing','Ready','Completed','Cancelled'].map(s=><option key={s}>{s}</option>)}</select></div>)}</section><section><h2>Most ordered</h2>{data.popular.map((p,i)=><div className="popular" key={p.name}><span>0{i+1}</span><b>{p.name}</b><small>{p.quantity} orders</small></div>)}</section></div></>}</main>}
-function Footer(){return <footer><div className="brand">Khaana <i>peeena</i></div><p>Khao pieo aaysh kro</p><p>© 2026 Khaana peeena</p></footer>};function App(){return <CartProvider><Header/><Routes><Route path="/" element={<Home/>}/><Route path="/menu" element={<MenuPage/>}/><Route path="/about" element={<About/>}/><Route path="/checkout" element={<Checkout/>}/><Route path="/track" element={<Track/>}/><Route path="/admin" element={<Admin/>}/></Routes><Footer/></CartProvider>}createRoot(document.getElementById('root')).render(<BrowserRouter><App/></BrowserRouter>);
+
+function Footer() {
+  return <footer className="site-footer">
+    <div className="layout footer-inner">
+      <div><NavLink to="/" className="wordmark">Khaana <em>peeena.</em></NavLink><p>Khao, piyo, aish karo.</p></div>
+      <nav aria-label="Footer navigation"><NavLink to="/menu">Menu</NavLink><NavLink to="/track">Track order</NavLink><NavLink to="/admin">Staff portal</NavLink></nav>
+      <small>&copy; {new Date().getFullYear()} Khaana Peeena</small>
+    </div>
+  </footer>;
+}
+
+function About() {
+  return <main className="content-page layout story-page">
+    <p className="eyebrow">Our story</p>
+    <h1>Make time for <em>good coffee.</em></h1>
+    <div className="story-page-grid">
+      <p>We imagined Khaana Peeena as the place you head to when you have twenty minutes and end up staying for an hour.</p>
+      <div><p>There’s South Indian filter kaapi on the counter, cardamom in the cold brew, and a batch of something buttery coming out of the oven. Bring a friend, come alone, or take something to go.</p><NavLink className="button primary" to="/menu">Browse the menu</NavLink></div>
+    </div>
+  </main>;
+}
+
+function App() {
+  const { pathname } = useLocation();
+  React.useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [pathname]);
+
+  return <CartProvider>
+    <a className="skip-link" href="#main">Skip to content</a>
+    <Header/>
+    <div id="main" tabIndex={-1}>
+      <Routes>
+        <Route path="/" element={<Home/>}/>
+        <Route path="/menu" element={<MenuPage/>}/>
+        <Route path="/checkout" element={<Checkout/>}/>
+        <Route path="/track" element={<Track/>}/>
+        <Route path="/about" element={<About/>}/>
+        <Route path="/admin" element={<Staff/>}/>
+        <Route path="*" element={<main className="content-page layout"><h1>Page unavailable</h1><NavLink className="button primary" to="/">Back to the café</NavLink></main>}/>
+      </Routes>
+    </div>
+    <Footer/>
+    <CartDrawer/>
+  </CartProvider>;
+}
+
+createRoot(document.getElementById('root')).render(<BrowserRouter><App/></BrowserRouter>);

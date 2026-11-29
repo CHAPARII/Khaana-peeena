@@ -40,9 +40,13 @@ The seed reads `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `server/.env`. Its exampl
 - SQLite parameterized statements, input constraints, generic API errors and audit logs
 - Image upload MIME and 2 MB size restrictions
 
-## Production notes
+## Render deployment
 
-Set `NODE_ENV=production`, `COOKIE_SECURE=true`, a production `CLIENT_ORIGIN`, use HTTPS behind a reverse proxy, and back up `server/data/khaana-peeena.db`. Replace the local uploads directory with managed object storage when deploying.
+The server creates a 20-item starter menu in a new database. To create the first staff administrator, set `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD` in the Render service's Environment settings, then deploy. Use 12 or more characters and a maximum of 72 UTF-8 bytes. The password is hashed when the initial administrator is created. The same setting does not change existing accounts.
+
+Keep `NODE_ENV=production` and set `JWT_SECRET` to a long random value. The Render hostname is allowed automatically. If you use a custom domain, set `CLIENT_ORIGIN` to its full HTTPS origin. The demo account seed is for local development only.
+
+On the free Render web service, SQLite resides on an ephemeral filesystem. Menu defaults and the configured first administrator are recreated after a database reset. Orders and staff changes need persistent storage to survive restarts and redeployments.
 
 ## Screens to capture for submission
 

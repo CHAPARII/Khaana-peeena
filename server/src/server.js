@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import app from './app.js';
 import { initializeDatabase } from './database/schema.js';
+import { bootstrapAdmin } from './database/bootstrap-admin.js';
 import { initializeMenu } from './database/seed-menu.js';
 
 if (!process.env.JWT_SECRET) {
@@ -9,6 +10,7 @@ if (!process.env.JWT_SECRET) {
 
 initializeDatabase();
 initializeMenu();
+await bootstrapAdmin();
 app.listen(process.env.PORT || 4000, () => {
   console.log(`Khaana Peeena API on ${process.env.PORT || 4000}`);
 });
