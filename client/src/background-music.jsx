@@ -64,7 +64,7 @@ export default function BackgroundMusic() {
 
   const label = playing ? 'Pause background music' : 'Play background music';
   return <>
-    <audio ref={audio} src="/audio/aish-karo.mp3" preload="none" loop
+    <audio ref={audio} src="/audio/aish-karo-music.mp3" preload="none" loop
       onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setPlaying(false)}/>
     <button ref={button} className="icon-button music-toggle" type="button"
       aria-label={label} title={label} onClick={toggle}>
