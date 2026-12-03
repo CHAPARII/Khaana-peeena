@@ -2,6 +2,9 @@ services:
   - type: web
     name: khaana-peeena
     runtime: node
+    repo: https://github.com/CHAPARII/Khaana-peeena
+    branch: main
+    autoDeployTrigger: commit
     plan: free
     buildCommand: npm install && npm run install:all && npm run build
     startCommand: npm start
