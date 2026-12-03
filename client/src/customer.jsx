@@ -84,6 +84,13 @@ export function CartDrawer() {
 
 const categories = ['All', 'Coffee', 'Tea', 'Bakery', 'Snacks'];
 
+const menuPhotos = import.meta.glob('./assets/menu/*.webp', { eager: true, import: 'default' });
+
+function MenuPhoto({ item }) {
+  const src = item.image_url || menuPhotos[`./assets/menu/${item.name}.webp`];
+  return src ? <img className="menu-card-photo" src={src} alt="" width="504" height="300" loading="lazy" decoding="async"/> : null;
+}
+
 export function MenuPage() {
   const [items, setItems] = useState(null);
   const [query, setQuery] = useState('');
@@ -116,6 +123,7 @@ export function MenuPage() {
       !matches ? <p role="status">Loading the menu…</p> :
       matches.length ? <div className="menu-grid">{matches.map(item =>
         <article className="menu-card" key={item.id}>
+          <MenuPhoto item={item}/>
           <div className="menu-card-top"><span>{item.category}</span><strong>{money(item.price)}</strong></div>
           <h2>{item.name}</h2><p>{item.description}</p>
           <button className="button outline" type="button" disabled={!item.available} onClick={() => add(item)}>
