@@ -4,6 +4,7 @@ import { BrowserRouter, NavLink, Route, Routes, useLocation } from 'react-router
 import { Menu, ShoppingBag, X } from 'lucide-react';
 import Home from './home.jsx';
 import Staff from './staff.jsx';
+import BackgroundMusic from './background-music.jsx';
 import { CartDrawer, CartProvider, Checkout, MenuPage, Track, useCart } from './customer.jsx';
 import './styles.css';
 
@@ -21,6 +22,7 @@ function Header() {
         <NavLink to="/track" onClick={() => setMobile(false)}>Track order</NavLink>
       </nav>
       <div className="header-actions">
+        <BackgroundMusic/>
         <button className="cart-button" type="button" onClick={() => { setMobile(false); setOpen(true); }} aria-label={quantity ? 'Open cart, ' + quantity + ' items' : 'Open cart'}>
           <ShoppingBag size={18}/> <span>Cart</span>{quantity > 0 && <strong>{quantity}</strong>}
         </button>
