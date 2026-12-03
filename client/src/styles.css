@@ -131,6 +131,7 @@ button:disabled { cursor: not-allowed; opacity: .53; }
 .search input:focus-visible { outline: none; }
 .menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; }
 .menu-card { display: flex; flex-direction: column; align-items: start; min-height: 13.75rem; padding: 1.25rem; background: var(--white); border: 1px solid var(--line); }
+.menu-card-photo { display: block; width: 100%; height: auto; aspect-ratio: 504 / 300; object-fit: cover; margin-bottom: 1rem; }
 .menu-card-top { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: .7rem; font-size: .87rem; color: var(--brass); margin-bottom: .85rem; }
 .menu-card-top span { font-weight: 700; }
 .menu-card h2 { font-size: 2rem; line-height: .98; }
